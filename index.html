@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eurooppa-bingo</title>
+<meta name="claude:search" content="Matkabingo, jossa Eurooppa on jaettu 94 Plus Code -ruutuun. Sivulla luodaan 5×5 bingokortteja lyhyillä koodeilla ja tulostetaan ne, ja oman kortin koodilla näkee kortin ruudut Euroopan kartalla. Ruudun voi merkitä saaduksi, kun siellä on käyty, ja täydet rivit näkyvät kartalla. Muistuttaa bingoa, matkapassia ja karttapeliä.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3eee4,#10151d);--ink:light-dark(#1b2230,#e8ecf2);--mut:light-dark(#596173,#9aa4b4);--card:light-dark(#fffdf8,#18202b);--rule:light-dark(#d8cfbd,#2b3441);--sea:light-dark(#c6dbea,#0c1f33);--land:light-dark(#f1e7d1,#2a3240);--land2:light-dark(#dcd9d2,#19202a);--blue:light-dark(#1c4c9e,#5b8ce8);--acc:light-dark(#d4361f,#ff6b4e);--accs:light-dark(#d4361f26,#ff6b4e33);--top:180px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+button,input,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--rule);background:var(--card);cursor:pointer;font-weight:600}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,textarea{font-size:16px;border:1.5px solid var(--rule);border-radius:10px;background:var(--card);padding:10px 12px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.note{color:var(--mut);font-size:14px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+claude-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;padding:10px 16px;background:var(--blue);color:#fff;--claude-color:#fff;--claude-background:#ffffff22}
+h1{margin:0;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.01em}
+h1 small{font-weight:400;font-size:15px;opacity:.85;margin-left:8px}
+#tabs{display:flex;gap:4px;margin-right:auto}
+#tabs a{color:#fff;text-decoration:none;font-weight:600;padding:10px 14px;border-radius:10px;min-height:44px;display:flex;align-items:center}
+#tabs a[aria-current=page]{background:#ffffff2e}
+@media(max-width:560px){h1 small{display:none}}
+</style>
+<claude-header id="hdr">
+  <h1>Eurooppa-bingo<small>94 ruutua, 4° × 4°</small></h1>
+  <nav id="tabs"><a href="#kortti" data-v="kortti">Oma kortti</a><a href="#luo" data-v="luo">Luo kortteja</a></nav>
+</claude-header>
+
+<style>
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:12px 16px;border-bottom:1px solid var(--rule)}
+#codeform{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#codeform label{font-weight:600}
+#code{width:14ch;text-transform:uppercase;letter-spacing:.06em;font-family:"JetBrains Mono",monospace;font-weight:700}
+#codemsg{color:var(--acc);font-size:14px;flex-basis:100%;margin:0}
+#codemsg:empty{display:none}
+.mine{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mine button{min-height:36px;padding:0 10px;font-size:14px;font-family:"JetBrains Mono",monospace}
+.mine button[aria-current=true]{border-color:var(--blue);color:var(--blue)}
+.mine button small{color:var(--mut);font-family:Archivo,sans-serif;font-weight:400;margin-left:6px}
+</style>
+<main id="v-kortti">
+<section class="bar">
+  <form id="codeform" autocomplete="off">
+    <label for="code">Kortin koodi</label>
+    <input id="code" maxlength="12" spellcheck="false" placeholder="6C90-3ABT" aria-describedby="codemsg">
+    <button class="pri">Avaa kortti</button>
+    <p id="codemsg" role="alert"></p>
+  </form>
+  <div id="mine" class="mine" aria-label="Omat kortit"></div>
+</section>
+
+<style>
+.kv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,460px)}
+#map{height:max(440px,calc(100dvh - var(--top)));background:var(--sea);position:relative}
+.panel{padding:16px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--rule)}
+@media(max-width:900px){.kv{grid-template-columns:minmax(0,1fr)}#map{height:58vh;min-height:320px}.panel{border-left:0}}
+.chead{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px}
+.chead h2{margin:0;font-size:22px;font-weight:800}
+.chead h2 .mono{font-size:20px;letter-spacing:.04em}
+#sample{font-size:13px;color:var(--mut);font-weight:400;margin-left:6px}
+#stat{font-weight:600}
+#stat b{color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;background:var(--ink);padding:5px;border-radius:12px}
+.sq{position:relative;aspect-ratio:1;min-height:0;padding:4px;border:0;border-radius:7px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;font-weight:400}
+.sq b{font:700 15px/1 "JetBrains Mono",monospace;letter-spacing:.02em}
+.sq span{font-size:13px;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.sq.got::after,.sq.free::after{content:"";position:absolute;inset:12%;border-radius:50%;border:3px solid var(--acc);background:var(--accs);transform:rotate(-8deg);pointer-events:none}
+.sq.line{box-shadow:inset 0 0 0 3px var(--acc)}
+.sq.sel{outline:3px solid var(--blue);outline-offset:-3px}
+.sq.free b{font-family:Archivo,sans-serif;font-size:14px;font-weight:800}
+@media(max-width:420px){.sq b{font-size:13px}.sq span{display:none}}
+.detail{border:1.5px solid var(--rule);border-radius:12px;padding:14px;background:var(--card);display:grid;gap:8px}
+.detail h3{margin:0;font-size:20px}
+.detail p{margin:0}
+.detail .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#store{min-height:1.5em}
+.rules{font-size:15px;color:var(--mut)}
+.rules p{margin:0 0 6px}
+</style>
+<section class="kv">
+  <div id="map" role="region" aria-label="Kartta kortin ruuduista"></div>
+  <aside class="panel">
+    <div class="chead">
+      <h2>Kortti <span class="mono" id="cur"></span><span id="sample" hidden>esimerkkikortti</span></h2>
+      <div id="stat" aria-live="polite"></div>
+    </div>
+    <div id="grid" class="grid" aria-label="Bingokortti"></div>
+    <div id="detail" class="detail"><p class="note">Valitse ruutu kortilta tai kartalta.</p></div>
+    <p id="store" class="note" aria-live="polite"></p>
+    <div class="rules">
+      <p>Käy ruudun alueella ja merkitse se saaduksi. Viisi saatua ruutua vaakaan, pystyyn tai vinottain on bingo.</p>
+      <p>Ruudut on aseteltu kortille kartan tapaan: länsi vasemmalla, pohjoinen ylhäällä. Ruudun tunnus on sen lounaiskulman Plus Code.</p>
+    </div>
+  </aside>
+</section>
+</main>
+
+<style>
+#v-luo{padding:20px 16px 48px;max-width:1240px;margin:0 auto}
+.gen{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:800px){.gen{grid-template-columns:minmax(0,1fr)}}
+#genform{display:grid;gap:14px;background:var(--card);border:1.5px solid var(--rule);border-radius:14px;padding:18px}
+#genform h2{margin:0;font-size:26px;line-height:1.1;font-weight:800}
+#genform label{display:grid;gap:4px;font-weight:600}
+#genform .chk{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px}
+#genform input[type=checkbox],#genform input[type=radio]{width:22px;height:22px;accent-color:var(--blue)}
+fieldset{border:0;padding:0;margin:0;display:grid;gap:2px}
+legend{font-weight:600;padding:0;margin-bottom:4px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+#genmsg{color:var(--mut);font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px}
+.bc{background:var(--card);border:2px solid var(--ink);border-radius:14px;padding:12px;display:grid;gap:8px}
+.bc header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.bc header b{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc header .mono{font-weight:700;letter-spacing:.04em}
+.bg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.bg div{aspect-ratio:1;border:1px solid var(--rule);border-radius:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:2px}
+.bg div b{font:700 13px/1 "JetBrains Mono",monospace}
+.bg div span{font-size:13px;line-height:1.1;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut)}
+.bg .fr{background:var(--accs)}
+.bg .fr b{font-family:Archivo,sans-serif}
+.bc a{color:var(--blue);font-weight:600;justify-self:start;padding:8px 0}
+#codes{width:100%;min-height:8em;margin-bottom:14px}
+</style>
+<main id="v-luo" hidden>
+<section class="gen">
+  <form id="genform">
+    <h2>Luo bingokortit</h2>
+    <label>Pelaajat, yksi nimi riville (valinnainen)<textarea id="names" rows="4" placeholder="Aino&#10;Mikko&#10;Sanna"></textarea></label>
+    <label>Korttien määrä, jos nimiä ei ole<input id="count" type="number" min="1" max="60" value="6" inputmode="numeric"></label>
+    <label class="chk"><input id="free" type="checkbox" checked><span>Vapaa keskiruutu</span></label>
+    <fieldset><legend>Ruudut, joista kortit arvotaan</legend>
+      <label class="chk"><input type="radio" name="pool" value="0" checked><span>Kaikki <span id="n0"></span> ruutua</span></label>
+      <label class="chk"><input type="radio" name="pool" value="1"><span>Vain ne <span id="n1"></span>, joissa on vähintään 5 % maata</span></label>
+    </fieldset>
+    <button class="pri">Arvo kortit</button>
+    <p class="note">Jokaisella kortilla on oma 8-merkkinen koodi. Koodista saa kortin takaisin, joten paperikortin voi avata kartalle kirjoittamalla koodin. Viimeinen merkki on tarkiste, joka huomaa kirjoitusvirheet.</p>
+  </form>
+  <div>
+    <div class="acts">
+      <button id="copy" type="button">Kopioi koodit</button>
+      <button id="dl" type="button" hidden>Lataa tulostettava tiedosto</button>
+      <span id="genmsg" aria-live="polite"></span>
+    </div>
+    <textarea id="codes" readonly hidden aria-label="Korttien koodit"></textarea>
+    <div id="cards" class="cards"></div>
+  </div>
+</section>
+</main>
+
+<style>
+.leaflet-container{background:var(--sea);font:14px Archivo,system-ui,sans-serif}
+path.m-bg{fill:var(--land2);fill-opacity:1;stroke:var(--rule);stroke-width:.6px}
+path.m-fg{fill:var(--land);fill-opacity:1;stroke:light-dark(#b8ab8e,#435064);stroke-width:.7px}
+path.cell{fill:var(--ink);fill-opacity:0;stroke:var(--mut);stroke-opacity:.5;stroke-width:1px;stroke-dasharray:3 4}
+path.cell.on{stroke:var(--blue);stroke-opacity:1;stroke-width:2px;stroke-dasharray:none;fill:var(--blue);fill-opacity:.05}
+path.cell.got{stroke:var(--acc);fill:var(--acc);fill-opacity:.35}
+path.cell.sel{stroke:var(--ink);stroke-width:3.5px;stroke-opacity:1}
+path.bl{stroke:var(--acc);stroke-width:5px;stroke-opacity:.85;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.leaflet-tooltip{background:var(--card);color:var(--ink);border-color:var(--rule)}
+.leaflet-tooltip.lbl{background:none;border:0;box-shadow:none;padding:0;font:700 12px "JetBrains Mono",monospace;color:var(--ink);text-shadow:0 0 3px var(--land),0 0 3px var(--land),0 0 2px var(--land)}
+.leaflet-tooltip.lbl::before{display:none}
+.leaflet-tooltip.lbl.got{color:var(--acc)}
+.leaflet-bar a{background:var(--card);color:var(--ink);border-color:var(--rule)}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--card) 80%,transparent)!important;color:var(--mut)}
+#maperr{position:absolute;z-index:500;left:12px;bottom:12px;margin:0;background:var(--card);padding:6px 10px;border-radius:8px}
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const CELLS = [["CF2R",70,16,0.6,"Vannøya",["Norja"]],["CG22",70,20,7.1,"Hammerfest",["Norja"]],["CG26",70,24,19.5,"Nordkapp",["Suomi","Norja"]],["CG2C",70,28,10.8,"Vadsø",["Norja"]],["99RR",66,-24,3.0,"Ísafjörður",["Islanti"]],["9CR2",66,-20,3.6,"Siglufjörður",["Islanti"]],["9CR6",66,-16,2.1,"Raufarhöfn",["Islanti"]],["9FRJ",66,12,30.7,"Bodø",["Norja","Ruotsi"]],["9FRR",66,16,82.6,"Narvik",["Norja","Ruotsi"]],["9GR2",66,20,98.3,"Kiruna",["Suomi","Norja","Ruotsi"]],["9GR6",66,24,100.0,"Rovaniemi",["Suomi","Norja","Ruotsi"]],["9GRC",66,28,35.6,"Kirkenes",["Suomi","Norja"]],["99JJ",62,-28,0.4,"Látrabjarg",["Islanti"]],["99JR",62,-24,33.7,"Reykjavík",["Islanti"]],["9CJ2",62,-20,57.9,"Akureyri",["Islanti"]],["9CJ6",62,-16,20.2,"Egilsstaðir",["Islanti"]],["9CJJ",62,-8,0.8,"Tórshavn",["Färsaaret"]],["9FJ6",62,4,11.3,"Ålesund",["Norja"]],["9FJC",62,8,51.2,"Trondheim",["Norja","Ruotsi"]],["9FJJ",62,12,97.7,"Östersund",["Norja","Ruotsi"]],["9FJR",62,16,82.8,"Sundsvall",["Ruotsi"]],["9GJ2",62,20,50.9,"Uumaja",["Suomi","Ruotsi"]],["9GJ6",62,24,92.2,"Oulu",["Suomi","Ruotsi"]],["9GJC",62,28,60.5,"Joensuu",["Suomi"]],["9CCJ",58,-8,5.9,"Stornoway",["Färsaaret","Britannia"]],["9CCR",58,-4,4.6,"Kirkwall",["Britannia"]],["9FC6",58,4,61.2,"Bergen",["Norja"]],["9FCC",58,8,82.6,"Oslo",["Norja","Ruotsi"]],["9FCJ",58,12,100.0,"Örebro",["Norja","Ruotsi"]],["9FCR",58,16,42.4,"Tukholma",["Ruotsi","Ahvenanmaa"]],["9GC2",58,20,35.8,"Tampere",["Viro","Suomi","Ahvenanmaa"]],["9GC6",58,24,74.9,"Helsinki",["Viro","Suomi","Latvia"]],["9GCC",58,28,10.5,"Narva",["Viro","Suomi"]],["9C6C",54,-12,5.8,"Sligo",["Irlanti","Britannia"]],["9C6J",54,-8,49.6,"Glasgow",["Irlanti","Mansaari","Britannia"]],["9C6R",54,-4,47.6,"Newcastle",["Britannia"]],["9F6C",54,8,44.8,"Göteborg",["Tanska","Saksa","Ruotsi"]],["9F6J",54,12,58.2,"Kööpenhamina",["Tanska","Saksa","Puola","Ruotsi"]],["9F6R",54,16,23.0,"Gdańsk",["Puola","Ruotsi"]],["9G62",54,20,55.9,"Kaunas",["Viro","Latvia","Liettua","Puola"]],["9G66",54,24,72.3,"Riika",["Viro","Latvia","Liettua"]],["9G6C",54,28,0.4,"Zilupe",["Latvia"]],["9C2C",50,-12,26.4,"Cork",["Irlanti"]],["9C2J",50,-8,30.8,"Dublin",["Irlanti","Britannia"]],["9C2R",50,-4,76.9,"Lontoo",["Britannia"]],["9F22",50,0,36.7,"Lille",["Belgia","Ranska","Alankomaat","Britannia"]],["9F26",50,4,79.4,"Bryssel",["Belgia","Ranska","Saksa","Luxemburg","Alankomaat"]],["9F2C",50,8,97.9,"Frankfurt",["Saksa"]],["9F2J",50,12,99.3,"Berlin",["Tšekki","Saksa","Puola"]],["9F2R",50,16,100.0,"Katowice",["Tšekki","Puola"]],["9G22",50,20,92.2,"Varsova",["Liettua","Puola"]],["9G26",50,24,0.5,"Zosin",["Liettua","Puola"]],["8CRJ",46,-8,2.8,"Brest",["Ranska"]],["8CRR",46,-4,53.1,"Nantes",["Ranska","Guernsey","Jersey"]],["8FR2",46,0,98.4,"Paris",["Ranska"]],["8FR6",46,4,100.0,"Geneve",["Belgia","Ranska","Saksa","Italia","Luxemburg","Sveitsi"]],["8FRC",46,8,100.0,"Stuttgart",["Itävalta","Ranska","Saksa","Italia","Liechtenstein","Sveitsi"]],["8FRJ",46,12,100.0,"Linz",["Itävalta","Kroatia","Tšekki","Saksa","Italia","Slovenia"]],["8FRR",46,16,100.0,"Wien",["Itävalta","Kroatia","Tšekki","Unkari","Puola","Serbia","Slovakia","Slovenia"]],["8GR2",46,20,82.3,"Cluj-Napoca",["Unkari","Puola","Romania","Serbia","Slovakia"]],["8GR6",46,24,52.4,"Iași",["Moldova","Romania"]],["8GRC",46,28,18.3,"Chişinău",["Moldova","Romania"]],["8CJC",42,-12,8.6,"Vigo",["Portugali","Espanja"]],["8CJJ",42,-8,39.2,"Gijón",["Espanja"]],["8CJR",42,-4,55.4,"Bilbao",["Ranska","Espanja"]],["8FJ2",42,0,92.8,"Toulouse",["Andorra","Ranska","Espanja"]],["8FJ6",42,4,64.6,"Torino",["Ranska","Italia","Monaco","Sveitsi"]],["8FJC",42,8,66.2,"Milano",["Ranska","Italia","Sveitsi"]],["8FJJ",42,12,52.3,"Zagreb",["Bosnia ja Hertsegovina","Kroatia","Italia","San Marino","Slovenia"]],["8FJR",42,16,82.6,"Sarajevo",["Albania","Bosnia ja Hertsegovina","Kroatia","Unkari","Montenegro","Serbia"]],["8GJ2",42,20,100.0,"Sofia",["Albania","Bulgaria","Kosovo","Montenegro","Pohjois-Makedonia","Romania","Serbia"]],["8GJ6",42,24,98.3,"Bukarest",["Bulgaria","Romania"]],["8GJC",42,28,13.5,"Galați",["Bulgaria","Moldova","Romania"]],["8CCC",38,-12,23.9,"Lissabon",["Portugali","Espanja"]],["8CCJ",38,-8,100.0,"Valladolid",["Portugali","Espanja"]],["8CCR",38,-4,96.8,"Madrid",["Espanja"]],["8FC2",38,0,21.1,"Barcelona",["Espanja"]],["8FC6",38,4,0.3,"Maó, Menorca",["Espanja"]],["8FCC",38,8,17.7,"Cagliari",["Ranska","Italia"]],["8FCJ",38,12,30.7,"Rooma",["Italia","Vatikaani"]],["8FCR",38,16,27.3,"Tirana",["Albania","Kreikka","Italia","Montenegro"]],["8GC2",38,20,79.0,"Thessaloniki",["Albania","Bulgaria","Kreikka","Kosovo","Pohjois-Makedonia"]],["8GC6",38,24,20.9,"Haskovo",["Bulgaria","Kreikka"]],["8GCC",38,28,0.0,"Rezovo",["Bulgaria"]],["8C6C",34,-12,4.9,"Portimão",["Portugali"]],["8C6J",34,-8,32.7,"Sevilla",["Portugali","Espanja"]],["8C6R",34,-4,19.9,"Murcia",["Espanja"]],["8F6C",34,8,0.0,"Pantelleria",["Italia"]],["8F6J",34,12,14.7,"Catania",["Italia","Malta"]],["8F6R",34,16,0.0,"Brancaleone",["Italia"]],["8G62",34,20,13.8,"Ateena",["Kreikka"]],["8G66",34,24,7.2,"Iraklion",["Kreikka"]],["8G6C",34,28,0.3,"Rodos",["Kreikka"]],["8G6J",34,32,5.7,"Nikosia",["Kypros"]]];
+const C = new Map(CELLS.map(c => [c[0], {id:c[0], lat:c[1], lon:c[2], land:c[3], city:c[4], cc:c[5]}]));
+const POOLS = [[...C.values()], [...C.values()].filter(c => c.land >= 5)];
+const A = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const SAMPLE_SEED = 412093771;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+const fmtDate = s => { const [y,m,d] = s.split("-").map(Number); return `${d}.${m}.${y}`; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+$("#n0").textContent = POOLS[0].length;
+$("#n1").textContent = POOLS[1].length;
+
+/* ---------- koodi: 8 merkkiä Crockford base32 ----------
+   1. merkki: versio (3 bittiä) + vapaa keskiruutu + ruutuvalikoima
+   2.–7. merkki: 30-bittinen siemen
+   8. merkki: tarkiste (painotettu summa, huomaa jokaisen yksittäisen kirjoitusvirheen) */
+const chk = d => { let s = 11; for (let i = 0; i < 7; i++) s += (2*i+1) * d[i]; return s % 32; };
+function makeCode(free, pool, seed) {
+  const d = [4 | (free << 1) | pool];
+  for (let i = 5; i >= 0; i--) d.push(Math.floor(seed / 2 ** (i*5)) % 32);
+  d.push(chk(d));
+  const s = d.map(x => A[x]).join("");
+  return s.slice(0,4) + "-" + s.slice(4);
+}
+const norm = s => s.toUpperCase().replace(/[\s\-–_.]/g, "").replace(/O/g,"0").replace(/[IL]/g,"1").replace(/U/g,"V");
+function parse(raw) {
+  const s = norm(raw);
+  if (s.length !== 8) return {err: `Koodissa on 8 merkkiä, nyt ${s.length}.`};
+  const d = [...s].map(ch => A.indexOf(ch));
+  if (d.includes(-1)) return {err: "Koodissa on merkki, jota koodeissa ei käytetä."};
+  if (chk(d) !== d[7]) return {err: "Koodi ei täsmää. Tarkista kirjoitusvirheet."};
+  if (d[0] >> 2 !== 1) return {err: "Tätä korttiversiota ei tunneta."};
+  let seed = 0;
+  for (let i = 1; i < 7; i++) seed = seed * 32 + d[i];
+  return {code: s.slice(0,4) + "-" + s.slice(4), key: s, free: (d[0] >> 1) & 1, pool: d[0] & 1, seed};
+}
+function rng(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+/* Kortti: arvotaan 24 tai 25 ruutua, sitten asetellaan kartan tapaan:
+   sarakkeet lännestä itään, rivit pohjoisesta etelään. */
+function buildCard(p) {
+  const r = rng(p.seed ^ 0x5EED1234), pool = POOLS[p.pool].slice();
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const pick = pool.slice(0, p.free ? 24 : 25).sort((a, b) => a.lon - b.lon || b.lat - a.lat || (a.id < b.id ? -1 : 1));
+  const cols = []; let k = 0;
+  for (const n of p.free ? [5,5,4,5,5] : [5,5,5,5,5]) {
+    const col = pick.slice(k, k + n).sort((a, b) => b.lat - a.lat || a.lon - b.lon); k += n;
+    if (n === 4) col.splice(2, 0, null);
+    cols.push(col);
+  }
+  return Array.from({length: 5}, (_, row) => cols.map(c => c[row]));
+}
+const LINES = [];
+for (let i = 0; i < 5; i++) { LINES.push([0,1,2,3,4].map(j => [i, j])); LINES.push([0,1,2,3,4].map(j => [j, i])); }
+LINES.push([0,1,2,3,4].map(i => [i, i]), [0,1,2,3,4].map(i => [i, 4 - i]));
+
+/* ---------- paikallinen muisti (vain mukavuus ja varatallennus) ---------- */
+const LS = "eurobingo1:";
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(LS + k)); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(LS + k, JSON.stringify(v)); } catch {} };
+
+/* ---------- tila ---------- */
+let cur = null, vis = {}, sel = null;
+let mode = "pending", db = null, uid = null, ready = false, unsubDoc = null, tmo = 0, writing = false, dirty = false, localEdits = false;
+let mineDb = new Map();
+
+/* ---------- näkymät ---------- */
+function show(v) {
+  $("#v-kortti").hidden = v !== "kortti";
+  $("#v-luo").hidden = v !== "luo";
+  for (const a of document.querySelectorAll("#tabs a")) a.setAttribute("aria-current", a.dataset.v === v ? "page" : "false");
+  if (v === "kortti") { ensureMap(); map && setTimeout(() => { map.invalidateSize(); applyMap(true); }, 0); }
+}
+function route() {
+  const h = location.hash.slice(1);
+  if (h === "luo") { show("luo"); if (!gen.length) generate(); return; }
+  const m = /^kortti-([0-9A-Za-z]{8})$/.exec(h);
+  const p = m ? parse(m[1]) : null;
+  if (p && !p.err) { if (!cur || cur.p.key !== p.key) openCard(p, false); }
+  else if (!cur) {
+    const last = lsGet("last"), lp = last ? parse(last) : null;
+    if (lp && !lp.err) openCard(lp, false); else openCard(parse(makeCode(1, 0, SAMPLE_SEED)), true);
+  }
+  show("kortti");
+}
+
+/* ---------- kortin avaus ja piirto ---------- */
+function openCard(p, sample) {
+  cur = {p, grid: buildCard(p), sample};
+  vis = {}; sel = null; ready = false; localEdits = false;
+  if (!sample) {
+    lsSet("last", p.key);
+    const rec = (lsGet("recent") || []).filter(k => k !== p.key); rec.unshift(p.key); lsSet("recent", rec.slice(0, 8));
+    if (location.hash !== "#kortti-" + p.key) location.hash = "kortti-" + p.key;
+  }
+  $("#cur").textContent = p.code;
+  $("#sample").hidden = !sample;
+  $("#code").value = sample ? "" : p.code;
+  $("#codemsg").textContent = "";
+  $("#grid").innerHTML = cur.grid.flat().map(c => c
+    ? `<button type="button" class="sq" data-id="${c.id}" title="${esc(c.id + " " + c.city)}"><b>${c.id}</b><span>${esc(c.city)}</span></button>`
+    : `<div class="sq free" aria-label="Vapaa ruutu"><b>VAPAA</b></div>`).join("");
+  renderMine();
+  applyMap(true);
+  loadProgress();
+}
+function onCard(id) { return cur.grid.flat().some(c => c && c.id === id); }
+function render() {
+  if (!cur) return;
+  const flat = cur.grid.flat().filter(Boolean);
+  const got = flat.filter(c => vis[c.id]).length;
+  const lines = LINES.filter(l => l.every(([r, c]) => !cur.grid[r][c] || vis[cur.grid[r][c].id]));
+  const inLine = new Set(lines.flatMap(l => l.map(([r, c]) => cur.grid[r][c]?.id).filter(Boolean)));
+  for (const b of document.querySelectorAll("#grid .sq[data-id]")) {
+    const id = b.dataset.id;
+    b.classList.toggle("got", !!vis[id]);
+    b.classList.toggle("line", inLine.has(id));
+    b.classList.toggle("sel", id === sel);
+    b.setAttribute("aria-pressed", id === sel ? "true" : "false");
+    b.setAttribute("aria-label", `${id} ${C.get(id).city}${vis[id] ? ", saatu" : ""}`);
+  }
+  $("#stat").innerHTML = `${got}/${flat.length} saatu` + (lines.length ? ` · <b>${lines.length === 1 ? "BINGO" : lines.length + " × BINGO"}</b>` : "");
+  renderDetail();
+  styleMap(lines);
+}
+function renderDetail() {
+  const d = $("#detail");
+  if (!sel) { d.innerHTML = `<p class="note">Valitse ruutu kortilta tai kartalta.</p>`; return; }
+  const c = C.get(sel), v = vis[sel];
+  const cc = [...c.cc].sort((a, b) => a.localeCompare(b, "fi")).join(", ");
+  let act;
+  if (!ready) act = `<button class="pri" disabled>Merkitse saaduksi</button><span class="note">${mode === "pending" || mode === "db" ? "Ladataan merkintöjä…" : ""}</span>`;
+  else if (v) act = `<span>Saatu <b>${fmtDate(v)}</b></span><button id="tog" type="button">Poista merkintä</button>`;
+  else act = `<button id="tog" class="pri" type="button">Merkitse saaduksi</button>`;
+  d.innerHTML = `<h3><span class="mono">${c.id}</span> ${esc(c.city)}</h3>
+    <p>${esc(cc)}</p>
+    <p class="note">${c.lat}–${c.lat + 4}° N, ${Math.abs(c.lon)}–${Math.abs(c.lon + 4)}° ${c.lon < 0 ? "W" : "E"} · maata ${String(c.land).replace(".", ",")} %</p>
+    <div class="row">${act}</div>`;
+}
+function select(id, fly) {
+  if (!onCard(id)) return;
+  sel = id; render();
+  if (fly && map) { const c = C.get(id); map.flyToBounds([[c.lat - 1, c.lon - 1], [c.lat + 5, c.lon + 5]], {maxZoom: 6, duration: .6}); }
+}
+function toggle() {
+  if (!ready || !sel) return;
+  if (vis[sel]) delete vis[sel]; else vis[sel] = today();
+  localEdits = true;
+  render(); save(); renderMine();
+  $("#tog")?.focus();
+}
+
+/* ---------- tallennus ---------- */
+const setStore = t => { $("#store").textContent = t; };
+function docRef(key) { return db.doc(`data/users/${uid}/${key}`); }
+function loadProgress() {
+  if (unsubDoc) { unsubDoc(); unsubDoc = null; }
+  clearTimeout(tmo);
+  const key = cur.p.key;
+  if (mode === "pending") { setStore("Yhdistetään tallennukseen…"); render(); return; }
+  if (mode === "local") {
+    vis = {...(lsGet("v:" + key) || {})}; ready = true;
+    setStore("Merkinnät tallentuvat vain tähän selaimeen.");
+    render(); return;
+  }
+  setStore("Ladataan merkintöjä…"); render();
+  tmo = setTimeout(() => { if (!ready) setStore("Merkintöjä ei saada juuri nyt ladattua. Yritetään edelleen."); }, 10000);
+  unsubDoc = docRef(key).onSnapshot(s => {
+    if (!cur || cur.p.key !== key || writing || dirty) return;
+    const d = s.exists ? s.data() : null;
+    vis = {...(d && d.visited || {})};
+    if (!s.metadata.fromCache && !ready) { ready = true; clearTimeout(tmo); setStore("Merkinnät tallentuvat tiliisi ja näkyvät vain sinulle, millä tahansa laitteella."); }
+    render();
+  }, e => {
+    clearTimeout(tmo);
+    if (cur.p.key !== key) return;
+    mode = "local"; loadProgress();
+    setStore("Tallennus ei ole nyt käytettävissä. Merkinnät tallentuvat vain tähän selaimeen.");
+  });
+}
+async function save() {
+  const key = cur.p.key;
+  if (mode !== "db") { lsSet("v:" + key, vis); renderMine(); return; }
+  if (writing) { dirty = true; return; }
+  writing = true;
+  try {
+    do {
+      dirty = false;
+      if (!cur || cur.p.key !== key) break;
+      const visited = {...vis};
+      await docRef(key).set({code: key, visited, n: Object.keys(visited).length, updated: Date.now()});
+    } while (dirty);
+  } catch (e) {
+    setStore(e && e.code === "quota_exceeded" ? "Tallennustila on täynnä, merkintää ei tallennettu." : "Merkinnän tallennus epäonnistui. Yritä uudelleen.");
+  } finally { writing = false; }
+}
+function renderMine() {
+  const keys = [...new Set([...(cur && !cur.sample ? [cur.p.key] : []), ...mineDb.keys(), ...(lsGet("recent") || [])])].slice(0, 10);
+  const el = $("#mine");
+  if (!keys.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<span class="note">Omat kortit:</span>` + keys.map(k => {
+    const p = parse(k); if (p.err) return "";
+    const n = cur && cur.p.key === k ? Object.keys(vis).length : mode === "db" ? (mineDb.get(k) ?? 0) : Object.keys(lsGet("v:" + k) || {}).length;
+    return `<button type="button" data-k="${k}" aria-current="${cur && cur.p.key === k}">${p.code}<small>${n}/${p.free ? 24 : 25}</small></button>`;
+  }).join("");
+}
+
+/* ---------- kartta ---------- */
+let map = null, cellLayers = new Map(), lineGroup = null;
+function ensureMap() {
+  if (map || !window.L) { if (!window.L) $("#map").innerHTML = `<p id="maperr">Karttaa ei voitu ladata.</p>`; return; }
+  map = L.map("map", {zoomSnap: .25, minZoom: 2.5, maxZoom: 8, maxBounds: [[20, -60], [85, 80]]});
+  map.attributionControl.setPrefix(false);
+  map.attributionControl.addAttribution("Rajat: Natural Earth");
+  map.createPane("base").style.zIndex = 350;
+  map.createPane("lines").style.zIndex = 450;
+  map.getPane("lines").style.pointerEvents = "none";
+  map.fitBounds([[34, -25], [72, 36]]);
+  fetch("geo.json").then(r => r.json()).then(g => {
+    L.geoJSON(g.bg, {pane: "base", interactive: false, style: {className: "m-bg"}}).addTo(map);
+    L.geoJSON(g.fg, {pane: "base", interactive: false, style: {className: "m-fg"}}).addTo(map);
+  }).catch(() => { $("#map").insertAdjacentHTML("beforeend", `<p id="maperr">Maarajoja ei voitu ladata.</p>`); });
+  for (const c of C.values()) {
+    const l = L.rectangle([[c.lat, c.lon], [c.lat + 4, c.lon + 4]], {className: "cell", weight: 1});
+    l.on("click", () => { if (onCard(c.id)) select(c.id, false); });
+    l.addTo(map); cellLayers.set(c.id, l);
+  }
+  lineGroup = L.layerGroup().addTo(map);
+  new ResizeObserver(() => map.invalidateSize()).observe($("#map"));
+}
+function applyMap(fit) {
+  if (!map || !cur) return;
+  for (const [id, l] of cellLayers) {
+    const c = C.get(id), on = onCard(id);
+    l.unbindTooltip();
+    if (on) l.bindTooltip(id, {permanent: true, direction: "center", className: "lbl", interactive: false});
+    else l.bindTooltip(`${id} · ${esc(c.city)}`, {direction: "top", sticky: true});
+    l.getElement()?.classList.toggle("on", on);
+  }
+  if (fit) {
+    const ids = cur.grid.flat().filter(Boolean);
+    map.fitBounds(ids.map(c => [[c.lat, c.lon], [c.lat + 4, c.lon + 4]]).flat(), {padding: [24, 24]});
+  }
+  render();
+}
+function styleMap(lines) {
+  if (!map || !cur) return;
+  for (const [id, l] of cellLayers) {
+    const el = l.getElement(); if (!el) continue;
+    const on = onCard(id);
+    el.classList.toggle("on", on);
+    el.classList.toggle("got", on && !!vis[id]);
+    el.classList.toggle("sel", id === sel);
+    l.getTooltip()?.getElement()?.classList.toggle("got", on && !!vis[id]);
+  }
+  lineGroup.clearLayers();
+  for (const l of lines) {
+    const pts = l.map(([r, c]) => cur.grid[r][c]).filter(Boolean).map(c => [c.lat + 2, c.lon + 2]);
+    L.polyline(pts, {pane: "lines", className: "bl", interactive: false}).addTo(lineGroup);
+  }
+}
+
+/* ---------- generaattori ---------- */
+let gen = [];
+const randSeed = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] >>> 2; };
+function cardHTML(g, link) {
+  return `<article class="bc"><header><b>${esc(g.name)}</b><span class="mono">${g.p.code}</span></header>
+    <div class="bg">${g.grid.flat().map(c => c ? `<div title="${esc(c.id + " " + c.city)}"><b>${c.id}</b><span>${esc(c.city)}</span></div>` : `<div class="fr"><b>VAPAA</b></div>`).join("")}</div>
+    ${link ? `<a href="#kortti-${g.p.key}">Avaa kartalla</a>` : ""}</article>`;
+}
+function generate() {
+  const names = $("#names").value.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 60);
+  const n = names.length || Math.min(60, Math.max(1, parseInt($("#count").value, 10) || 1));
+  const free = $("#free").checked ? 1 : 0, pool = +document.querySelector("input[name=pool]:checked").value;
+  gen = Array.from({length: n}, (_, i) => { const p = parse(makeCode(free, pool, randSeed())); return {name: names[i] || `Kortti ${i + 1}`, p, grid: buildCard(p)}; });
+  $("#cards").innerHTML = gen.map(g => cardHTML(g, true)).join("");
+  $("#codes").hidden = true;
+  $("#genmsg").textContent = `${n} ${n === 1 ? "kortti" : "korttia"} arvottu.`;
+}
+const codeList = () => gen.map(g => `${g.name}: ${g.p.code}`).join("\n");
+const PRINT_CSS = `@page{size:A4;margin:12mm}body{font:12pt/1.3 Arial,Helvetica,sans-serif;color:#000;margin:0}
+.np{margin:0 0 6mm}.np button{font-size:14pt;padding:6px 14px}@media print{.np{display:none}}
+.bc{box-sizing:border-box;height:130mm;border:2px solid #000;border-radius:4mm;padding:5mm;margin:0 0 9mm;display:flex;flex-direction:column;gap:3mm;break-inside:avoid;page-break-inside:avoid}
+.bc:nth-of-type(2n){break-after:page;page-break-after:always}
+.bc header{display:flex;justify-content:space-between;align-items:baseline}.bc header b{font-size:16pt}.mono{font-family:"Courier New",monospace;font-weight:700;font-size:14pt;letter-spacing:.05em}
+.t{font-size:9pt;color:#444}
+.bg{flex:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);border:1.5px solid #000}
+.bg div{border:.5px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:1mm;overflow:hidden}
+.bg b{font:700 13pt "Courier New",monospace}.bg span{font-size:9pt}.bg .fr b{font-family:Arial,sans-serif}`;
+function printable() {
+  const cards = gen.map(g => cardHTML(g, false).replace("</header>", `</header><div class="t">Eurooppa-bingo · käy ruudun alueella ja merkitse se · viisi peräkkäin on bingo · avaa kartalle koodilla</div>`)).join("");
+  return `<!DOCTYPE html><html lang="fi"><head><meta charset="utf-8"><title>Eurooppa-bingo – kortit</title><style>${PRINT_CSS}</style></head><body><p class="np"><button onclick="print()">Tulosta</button> Kaksi korttia A4-sivulle.</p>${cards}</body></html>`;
+}
+
+/* ---------- tapahtumat ---------- */
+$("#codeform").addEventListener("submit", e => {
+  e.preventDefault();
+  const p = parse($("#code").value);
+  if (p.err) { $("#codemsg").textContent = p.err; return; }
+  openCard(p, false);
+});
+$("#code").addEventListener("input", () => { $("#codemsg").textContent = ""; });
+$("#grid").addEventListener("click", e => { const b = e.target.closest(".sq[data-id]"); if (b) select(b.dataset.id, true); });
+$("#detail").addEventListener("click", e => { if (e.target.id === "tog") toggle(); });
+$("#mine").addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (b) { const p = parse(b.dataset.k); if (!p.err) openCard(p, false); } });
+$("#genform").addEventListener("submit", e => { e.preventDefault(); generate(); });
+$("#copy").addEventListener("click", async () => {
+  if (!gen.length) return;
+  try { await navigator.clipboard.writeText(codeList()); $("#genmsg").textContent = "Koodit kopioitu."; }
+  catch { const t = $("#codes"); t.value = codeList(); t.hidden = false; t.select(); $("#genmsg").textContent = "Kopioi koodit tekstikentästä."; }
+});
+addEventListener("hashchange", route);
+const setTop = () => { const h = $("#hdr").offsetHeight + document.querySelector(".bar").offsetHeight; document.documentElement.style.setProperty("--top", h + "px"); };
+new ResizeObserver(setTop).observe(document.body);
+
+route();
+setTop();
+
+/* ---------- alustan kyvykkyydet (tulevat myöhemmin tai eivät ollenkaan) ---------- */
+const use = n => (window.claude && window.claude.use ? window.claude.use(n) : Promise.resolve(null)).catch(() => null);
+const fallback = setTimeout(() => {
+  if (mode === "pending") { mode = "local"; if (cur) loadProgress(); }
+}, 10000);
+Promise.all([use("db"), use("user")]).then(async ([d, u]) => {
+  const id = u ? await u.id().catch(() => null) : null;
+  if (!d || !id) { clearTimeout(fallback); if (mode === "pending") { mode = "local"; if (cur) loadProgress(); } return; }
+  if (mode === "local" && localEdits) return;
+  clearTimeout(fallback);
+  db = d; uid = id; mode = "db";
+  db.collection(`data/users/${uid}`).onSnapshot(qs => {
+    mineDb = new Map(qs.docs.map(s => [s.id, (s.data() || {}).n || 0]));
+    renderMine();
+  }, () => {});
+  if (cur) loadProgress();
+});
+use("downloads").then(dl => {
+  if (!dl) return;
+  const b = $("#dl"); b.hidden = false;
+  b.addEventListener("click", async () => {
+    if (!gen.length) return;
+    try { await dl.save({filename: "eurooppa-bingo-kortit.html", data: printable()}); $("#genmsg").textContent = "Tiedosto ladattu. Avaa se selaimessa ja tulosta."; }
+    catch (e) { $("#genmsg").textContent = e && e.code === "declined" ? "Lataus peruttiin." : "Latausta ei voitu tehdä tässä näkymässä."; }
+  });
+});
+}
+</script>
+</body>
+</html>
