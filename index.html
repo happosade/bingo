@@ -165,8 +165,6 @@ legend{font-weight:600;padding:0;margin-bottom:4px}
 
 <style>
 .leaflet-container{background:var(--sea);font:14px Archivo,system-ui,sans-serif}
-path.m-bg{fill:var(--land2);fill-opacity:1;stroke:var(--rule);stroke-width:.6px}
-path.m-fg{fill:var(--land);fill-opacity:1;stroke:light-dark(#b8ab8e,#435064);stroke-width:.7px}
 path.cell{fill:var(--ink);fill-opacity:0;stroke:var(--mut);stroke-opacity:.5;stroke-width:1px;stroke-dasharray:3 4}
 path.cell.on{stroke:var(--blue);stroke-opacity:1;stroke-width:2px;stroke-dasharray:none;fill:var(--blue);fill-opacity:.05}
 path.cell.got{stroke:var(--acc);fill:var(--acc);fill-opacity:.35}
@@ -182,6 +180,7 @@ path.bl{stroke:var(--acc);stroke-width:5px;stroke-opacity:.85;stroke-linecap:rou
 </style>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/protomaps-leaflet@5.1.0/dist/protomaps-leaflet.js"></script>
 <script>
 {
 const CELLS = [["CF2R",70,16,0.6,"Vannøya",["Norja"]],["CG22",70,20,7.1,"Hammerfest",["Norja"]],["CG26",70,24,19.5,"Nordkapp",["Suomi","Norja"]],["CG2C",70,28,10.8,"Vadsø",["Norja"]],["99RR",66,-24,3.0,"Ísafjörður",["Islanti"]],["9CR2",66,-20,3.6,"Siglufjörður",["Islanti"]],["9CR6",66,-16,2.1,"Raufarhöfn",["Islanti"]],["9FRJ",66,12,30.7,"Bodø",["Norja","Ruotsi"]],["9FRR",66,16,82.6,"Narvik",["Norja","Ruotsi"]],["9GR2",66,20,98.3,"Kiruna",["Suomi","Norja","Ruotsi"]],["9GR6",66,24,100.0,"Rovaniemi",["Suomi","Norja","Ruotsi"]],["9GRC",66,28,35.6,"Kirkenes",["Suomi","Norja"]],["99JJ",62,-28,0.4,"Látrabjarg",["Islanti"]],["99JR",62,-24,33.7,"Reykjavík",["Islanti"]],["9CJ2",62,-20,57.9,"Akureyri",["Islanti"]],["9CJ6",62,-16,20.2,"Egilsstaðir",["Islanti"]],["9CJJ",62,-8,0.8,"Tórshavn",["Färsaaret"]],["9FJ6",62,4,11.3,"Ålesund",["Norja"]],["9FJC",62,8,51.2,"Trondheim",["Norja","Ruotsi"]],["9FJJ",62,12,97.7,"Östersund",["Norja","Ruotsi"]],["9FJR",62,16,82.8,"Sundsvall",["Ruotsi"]],["9GJ2",62,20,50.9,"Uumaja",["Suomi","Ruotsi"]],["9GJ6",62,24,92.2,"Oulu",["Suomi","Ruotsi"]],["9GJC",62,28,60.5,"Joensuu",["Suomi"]],["9CCJ",58,-8,5.9,"Stornoway",["Färsaaret","Britannia"]],["9CCR",58,-4,4.6,"Kirkwall",["Britannia"]],["9FC6",58,4,61.2,"Bergen",["Norja"]],["9FCC",58,8,82.6,"Oslo",["Norja","Ruotsi"]],["9FCJ",58,12,100.0,"Örebro",["Norja","Ruotsi"]],["9FCR",58,16,42.4,"Tukholma",["Ruotsi","Ahvenanmaa"]],["9GC2",58,20,35.8,"Tampere",["Viro","Suomi","Ahvenanmaa"]],["9GC6",58,24,74.9,"Helsinki",["Viro","Suomi","Latvia"]],["9GCC",58,28,10.5,"Narva",["Viro","Suomi"]],["9C6C",54,-12,5.8,"Sligo",["Irlanti","Britannia"]],["9C6J",54,-8,49.6,"Glasgow",["Irlanti","Mansaari","Britannia"]],["9C6R",54,-4,47.6,"Newcastle",["Britannia"]],["9F6C",54,8,44.8,"Göteborg",["Tanska","Saksa","Ruotsi"]],["9F6J",54,12,58.2,"Kööpenhamina",["Tanska","Saksa","Puola","Ruotsi"]],["9F6R",54,16,23.0,"Gdańsk",["Puola","Ruotsi"]],["9G62",54,20,55.9,"Kaunas",["Viro","Latvia","Liettua","Puola"]],["9G66",54,24,72.3,"Riika",["Viro","Latvia","Liettua"]],["9G6C",54,28,0.4,"Zilupe",["Latvia"]],["9C2C",50,-12,26.4,"Cork",["Irlanti"]],["9C2J",50,-8,30.8,"Dublin",["Irlanti","Britannia"]],["9C2R",50,-4,76.9,"Lontoo",["Britannia"]],["9F22",50,0,36.7,"Lille",["Belgia","Ranska","Alankomaat","Britannia"]],["9F26",50,4,79.4,"Bryssel",["Belgia","Ranska","Saksa","Luxemburg","Alankomaat"]],["9F2C",50,8,97.9,"Frankfurt",["Saksa"]],["9F2J",50,12,99.3,"Berlin",["Tšekki","Saksa","Puola"]],["9F2R",50,16,100.0,"Katowice",["Tšekki","Puola"]],["9G22",50,20,92.2,"Varsova",["Liettua","Puola"]],["9G26",50,24,0.5,"Zosin",["Liettua","Puola"]],["8CRJ",46,-8,2.8,"Brest",["Ranska"]],["8CRR",46,-4,53.1,"Nantes",["Ranska","Guernsey","Jersey"]],["8FR2",46,0,98.4,"Paris",["Ranska"]],["8FR6",46,4,100.0,"Geneve",["Belgia","Ranska","Saksa","Italia","Luxemburg","Sveitsi"]],["8FRC",46,8,100.0,"Stuttgart",["Itävalta","Ranska","Saksa","Italia","Liechtenstein","Sveitsi"]],["8FRJ",46,12,100.0,"Linz",["Itävalta","Kroatia","Tšekki","Saksa","Italia","Slovenia"]],["8FRR",46,16,100.0,"Wien",["Itävalta","Kroatia","Tšekki","Unkari","Puola","Serbia","Slovakia","Slovenia"]],["8GR2",46,20,82.3,"Cluj-Napoca",["Unkari","Puola","Romania","Serbia","Slovakia"]],["8GR6",46,24,52.4,"Iași",["Moldova","Romania"]],["8GRC",46,28,18.3,"Chişinău",["Moldova","Romania"]],["8CJC",42,-12,8.6,"Vigo",["Portugali","Espanja"]],["8CJJ",42,-8,39.2,"Gijón",["Espanja"]],["8CJR",42,-4,55.4,"Bilbao",["Ranska","Espanja"]],["8FJ2",42,0,92.8,"Toulouse",["Andorra","Ranska","Espanja"]],["8FJ6",42,4,64.6,"Torino",["Ranska","Italia","Monaco","Sveitsi"]],["8FJC",42,8,66.2,"Milano",["Ranska","Italia","Sveitsi"]],["8FJJ",42,12,52.3,"Zagreb",["Bosnia ja Hertsegovina","Kroatia","Italia","San Marino","Slovenia"]],["8FJR",42,16,82.6,"Sarajevo",["Albania","Bosnia ja Hertsegovina","Kroatia","Unkari","Montenegro","Serbia"]],["8GJ2",42,20,100.0,"Sofia",["Albania","Bulgaria","Kosovo","Montenegro","Pohjois-Makedonia","Romania","Serbia"]],["8GJ6",42,24,98.3,"Bukarest",["Bulgaria","Romania"]],["8GJC",42,28,13.5,"Galați",["Bulgaria","Moldova","Romania"]],["8CCC",38,-12,23.9,"Lissabon",["Portugali","Espanja"]],["8CCJ",38,-8,100.0,"Valladolid",["Portugali","Espanja"]],["8CCR",38,-4,96.8,"Madrid",["Espanja"]],["8FC2",38,0,21.1,"Barcelona",["Espanja"]],["8FC6",38,4,0.3,"Maó, Menorca",["Espanja"]],["8FCC",38,8,17.7,"Cagliari",["Ranska","Italia"]],["8FCJ",38,12,30.7,"Rooma",["Italia","Vatikaani"]],["8FCR",38,16,27.3,"Tirana",["Albania","Kreikka","Italia","Montenegro"]],["8GC2",38,20,79.0,"Thessaloniki",["Albania","Bulgaria","Kreikka","Kosovo","Pohjois-Makedonia"]],["8GC6",38,24,20.9,"Haskovo",["Bulgaria","Kreikka"]],["8GCC",38,28,0.0,"Rezovo",["Bulgaria"]],["8C6C",34,-12,4.9,"Portimão",["Portugali"]],["8C6J",34,-8,32.7,"Sevilla",["Portugali","Espanja"]],["8C6R",34,-4,19.9,"Murcia",["Espanja"]],["8F6C",34,8,0.0,"Pantelleria",["Italia"]],["8F6J",34,12,14.7,"Catania",["Italia","Malta"]],["8F6R",34,16,0.0,"Brancaleone",["Italia"]],["8G62",34,20,13.8,"Ateena",["Kreikka"]],["8G66",34,24,7.2,"Iraklion",["Kreikka"]],["8G6C",34,28,0.3,"Rodos",["Kreikka"]],["8G6J",34,32,5.7,"Nikosia",["Kypros"]]];
@@ -396,17 +395,16 @@ function renderMine() {
 let map = null, cellLayers = new Map(), lineGroup = null;
 function ensureMap() {
   if (map || !window.L) { if (!window.L) $("#map").innerHTML = `<p id="maperr">Karttaa ei voitu ladata.</p>`; return; }
-  map = L.map("map", {zoomSnap: .25, minZoom: 2.5, maxZoom: 8, maxBounds: [[20, -60], [85, 80]]});
+  map = L.map("map", {zoomSnap: .25, minZoom: 2.5, maxZoom: 12, maxBounds: [[20, -60], [85, 80]]});
   map.attributionControl.setPrefix(false);
-  map.attributionControl.addAttribution("Rajat: Natural Earth");
-  map.createPane("base").style.zIndex = 350;
   map.createPane("lines").style.zIndex = 450;
   map.getPane("lines").style.pointerEvents = "none";
   map.fitBounds([[34, -25], [72, 36]]);
-  fetch("geo.json").then(r => r.json()).then(g => {
-    L.geoJSON(g.bg, {pane: "base", interactive: false, style: {className: "m-bg"}}).addTo(map);
-    L.geoJSON(g.fg, {pane: "base", interactive: false, style: {className: "m-fg"}}).addTo(map);
-  }).catch(() => { $("#map").insertAdjacentHTML("beforeend", `<p id="maperr">Maarajoja ei voitu ladata.</p>`); });
+  const theme = document.documentElement.dataset.theme;
+  // ponytail: flavor picked once at load, re-create the layer on theme change if a live toggle appears
+  const dark = theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  if (window.protomapsL) protomapsL.leafletLayer({url: "europe.pmtiles", flavor: dark ? "dark" : "light", lang: "fi", maxDataZoom: 10}).addTo(map);
+  else $("#map").insertAdjacentHTML("beforeend", `<p id="maperr">Taustakarttaa ei voitu ladata.</p>`);
   for (const c of C.values()) {
     const l = L.rectangle([[c.lat, c.lon], [c.lat + 4, c.lon + 4]], {className: "cell", weight: 1});
     l.on("click", () => { if (onCard(c.id)) select(c.id, false); });
